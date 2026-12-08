@@ -78,3 +78,72 @@ button{cursor:pointer}
 @media(max-width:1180px){.topbar{flex-direction:column}.topbar-right{width:100%}.layout{grid-template-columns:minmax(0,1fr) minmax(300px,.9fr)}}
 @media(max-width:850px){.app-root{flex-direction:column}.sidebar{width:100%;flex:0 0 auto;padding:13px 16px;flex-direction:row;align-items:center;gap:15px}.sidebar-logo{margin:0}.sidebar-nav{margin-left:auto}.sidebar-footer{display:none}.app-main{padding:20px 16px}.layout{grid-template-columns:1fr}.layout>.panel:nth-child(3){grid-column:auto}.portfolio-body{grid-template-columns:1fr}}
 @media(max-width:560px){.topbar-title{font-size:21px}.topbar-right{grid-template-columns:1fr 1fr}.topbar-right .metric:nth-child(3){grid-column:1/-1}.topbar-controls{align-items:stretch}.inline-label{flex-wrap:wrap}.field-row,.side-info{grid-template-columns:1fr;display:grid}.panel-header{align-items:flex-start}.search-input{width:100%}.table{font-size:10px}.table th,.table td{padding:9px 5px}.panel-body{padding:9px}.portfolio-body{display:flex;flex-direction:column}.sidebar{padding:12px}.logo-subtitle{display:none}}
+
+
+/* TradeLab — clean fintech workspace refresh */
+:root{
+  color-scheme:light;
+  --bg:#f5f7fa;--surface:#fff;--surface-2:#f8fafc;--surface-3:#eef2f6;
+  --line:#e5eaf0;--text:#202a36;--muted:#778392;--green:#159b69;--red:#d94f5c;
+  --accent:#387ed1;--radius:12px;--shadow:0 2px 10px rgba(22,38,56,.045);
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
+}
+body{background:var(--bg);color:var(--text);font-size:13px}
+.sidebar{background:#fff;border-right:1px solid var(--line);padding:25px 17px}
+.logo-mark{background:#e8f2ff;color:#2774c8;box-shadow:none;border-radius:10px}
+.logo-title{font-size:17px;color:#1f2d3d;letter-spacing:-.5px}
+.logo-subtitle{color:#8b96a3}
+.nav-item{color:#667484;border-radius:8px}
+.nav-item.active{background:#edf5ff;border-color:#d9eaff;color:#246db7}
+.pill-sm{background:#f3f6f9;border-color:#e6ebf0;color:#748292}
+.pill-live{color:#159b69;background:#eaf8f1;border-color:#d5f0e2}
+.sidebar-footer{border-color:var(--line)}
+.small-label{color:#8894a1}
+.app-main{padding:28px clamp(18px,3vw,44px) 28px}
+.topbar{align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:22px;margin-bottom:22px}
+.topbar-title{font-size:25px;color:#202a36;font-weight:700;letter-spacing:-.8px}
+.inline-label{color:#758292}
+.select-inline,.search-input,.input{background:#fff;color:#263442;border-color:#dfe5ec;border-radius:8px}
+.select-inline:focus,.search-input:focus,.input:focus{border-color:#79a9df;box-shadow:0 0 0 3px #387ed11a}
+.ghost-btn{border-color:#dfe5ec;color:#526273;background:#fff}
+.ghost-btn:hover{border-color:#8db5e3;color:#246db7;background:#f8fbff}
+.metric{background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:13px 15px}
+.metric .label{color:#8793a0;letter-spacing:.7px}
+.metric .value{font-size:18px;color:#202a36}
+.layout{grid-template-columns:minmax(0,1.35fr) minmax(310px,.8fr);gap:16px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.panel-header{padding:17px 19px;border-color:#edf0f4}
+.panel-header h2{font-size:12px;letter-spacing:.55px;color:#3e4d5d}
+.panel-body{padding:13px 17px 18px}
+.table{color:#334252;font-size:12px}
+.table th,.table td{border-color:#edf0f4;padding:13px 9px}
+.table thead th{background:#fafbfd;color:#8995a2;font-size:9px;letter-spacing:.7px}
+.table tbody tr:hover{background:#f7faff}
+.badge-change.up{color:#13875d;background:#eaf7f0}
+.badge-change.down{color:#cb4855;background:#fff0f1}
+.watch-btn{background:#f1f7ff;color:#2e75bd;border-color:#dceafa}
+.watch-btn:hover{background:#e5f1ff;border-color:#b9d7f5}
+.trade-panel-body{gap:16px}
+.field-group{color:#6f7d8b}
+.input{padding:11px 12px}
+.pill-toggle{background:#f4f6f8;border-color:#e6ebf0}
+.pill{color:#768391}
+.pill.active{background:#e5f6ed;color:#13875d}
+.pill-estimate{border-color:#e1e8ef;color:#344454;background:#fafbfd}
+.primary-btn{background:#16885e;box-shadow:none;border-radius:8px;padding:12px 16px}
+.primary-btn:hover{background:#11764f;filter:none;transform:translateY(-1px)}
+.info-box,.subpanel{background:#fafbfd;border-color:#e8edf2}
+.info-title{color:#84919e}
+.info-body{color:#526171}
+.subpanel-header{border-color:#e8edf2;color:#425263}
+.selected-stock-label{color:#7c8997}
+.footer{border-color:#e5eaf0;color:#8995a2}
+@media(max-width:850px){
+ .sidebar{background:#fff;border-bottom:1px solid var(--line)}
+ .app-main{padding:20px 15px}
+}
+@media(max-width:560px){
+ .topbar-title{font-size:22px}
+ .metric .value{font-size:16px}
+ .panel-header{padding:14px}
+}
