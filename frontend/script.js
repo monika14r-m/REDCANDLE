@@ -693,7 +693,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // price + UI refresh
     setInterval(() => {
-        updateStockPrices();
+        if (isMarketOpen()) updateStockPrices();
         renderStocksTable(document.getElementById("searchInput").value);
         renderPortfolio();
         updateMarketStatus();
