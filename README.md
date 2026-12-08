@@ -49,7 +49,7 @@ TradeLab---stock-simulator/
 ```bash
 git clone https://github.com/monika14r-m/TradeLab---stock-simulator.git
 
-cd TradeLab---stock-simulator
+cd RedCandle---stock-simulator---stock-simulator
 ```
 
 ### Run Locally
