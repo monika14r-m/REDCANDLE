@@ -1,12 +1,12 @@
-# RedCandle
+# MarketLab
 
-A stock market simulation platform for exploring trading strategies, portfolio management, and market behavior in a risk-free learning environment.
+A clean, Indian-market paper-trading workspace for learning order types, portfolio accounting, price action and leveraged products using synthetic prices and virtual capital.
 
 ---
 
 ## Overview
 
-RedCandle is an educational stock trading simulator designed to help users understand the fundamentals of investing and trading without risking real capital.
+MarketLab is an educational simulator inspired by the clarity of modern Indian broker dashboards. It uses a light, data-first interface and synthetic Indian equity prices. It is not connected to NSE/BSE market feeds or a broker.
 
 The platform allows users to execute simulated trades, monitor portfolio performance, analyze results, and experiment with different strategies using virtual funds.
 
@@ -14,7 +14,11 @@ The platform allows users to execute simulated trades, monitor portfolio perform
 
 | Feature             | Description                                                |
 | ------------------- | ---------------------------------------------------------- |
-| Order Simulation    | Simulated buy and sell order execution                     |
+| Order Simulation    | Simulated market and limit orders                         |
+| Product Types       | Delivery, intraday (5× illustration), and MTF (2× illustration) |
+| Market Movers       | Top gainers and losers ranked from simulated session-open prices |
+| Price Visuals       | Lightweight interactive price-path chart                   |
+| Learning Guide      | Searchable glossary and interactive leverage visual         |
 | Portfolio Tracking  | Real-time portfolio value and holdings                     |
 | P&L Analysis        | Profit and loss breakdown per trade and overall            |
 | Transaction History | Complete log of executed orders                            |
@@ -25,7 +29,7 @@ The platform allows users to execute simulated trades, monitor portfolio perform
 ## Project Structure
 
 ```text
-RedCandle---stock-simulator/
+MarketLab---stock-simulator/
 ├── .github/
 │   └── workflows/
 │       └── jekyll-gh-pages.yml
@@ -47,9 +51,9 @@ RedCandle---stock-simulator/
 ### Clone the Repository
 
 ```bash
-git clone https://github.com/monika14r-m/RedCandle---stock-simulator.git
+git clone https://github.com/monika14r-m/MarketLab---stock-simulator.git
 
-cd RedCandle---stock-simulator
+cd MarketLab---stock-simulator
 ```
 
 ### Run Locally
@@ -75,7 +79,7 @@ python -m unittest discover -s tests -v
 
 ## Live Demo
 
-https://monika14r-m.github.io/RedCandle---stock-simulator/
+https://monika14r-m.github.io/MarketLab---stock-simulator/
 
 ---
 
@@ -103,10 +107,13 @@ https://monika14r-m.github.io/RedCandle---stock-simulator/
 
 ## Simulation assumptions and limitations
 
-- Trading hours are simulated as **09:30–16:00 Eastern Time on weekdays** using the `America/New_York` timezone. Daylight-saving transitions are handled by the timezone database. Weekends are closed; exchange holidays are not modelled, so the simulator can still display the market as open on a holiday.
-- Stock prices are synthetic and change randomly by up to ±2% on each refresh (every 2.5 seconds). They are not live market data.
-- Market orders include 0.1% simulated slippage; every trade charges a flat ₹10 commission. Limit orders use the simulator's current synthetic price and do not model real order-book execution.
-- Real-world taxes, liquidity, spreads, partial fills, brokerage schedules, market impact, and regulatory requirements are not modelled.
+- The session clock uses **09:15–15:30 Asia/Kolkata on weekdays**, matching regular Indian cash-market hours. Exchange holidays and special sessions are not modelled.
+- The watchlist uses a small set of Indian equities with synthetic prices. Top gainers and losers are ranked against each instrument's simulated session-open price; none of these quotes are live or delayed exchange data.
+- Intraday uses a simplified 5× exposure illustration and auto-squares open intraday positions when the simulated session closes.
+- MTF uses a simplified 2× exposure illustration. The simulator tracks the funded portion as a liability, but does not accrue financing interest or reproduce broker-specific eligibility, haircuts, maintenance margins or pledge rules.
+- Delivery uses 1× exposure. Market orders include 0.1% simulated slippage; every trade charges a flat ₹10 simulated commission. Limit orders do not model an order book or partial fills.
+- The built-in learning guide is a reviewed, offline glossary, not an AI assistant or investment recommendation.
+- Real-world taxes, liquidity, spreads, partial fills, brokerage schedules, market impact, exchange holidays and regulatory requirements are not modelled.
 
 Simulation results should not be interpreted as real investment outcomes or advice.
 
@@ -128,7 +135,7 @@ Make your changes, commit them, and open a pull request.
 
 This project is intended solely for educational and research purposes.
 
-RedCandle does not provide financial advice and should not be used as the basis for real-world investment decisions.
+MarketLab does not provide financial advice and should not be used as the basis for real-world investment decisions.
 
 ---
 
