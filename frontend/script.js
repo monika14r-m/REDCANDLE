@@ -7,11 +7,16 @@ import { isMarketOpenAt } from "./market-hours.mjs";
 
 // ----- Data -----
 const stocks = [
-    { symbol: "AAPL", name: "Apple Inc.", price: 180, prevPrice: 180 },
-    { symbol: "GOOG", name: "Alphabet Inc.", price: 135, prevPrice: 135 },
-    { symbol: "TSLA", name: "Tesla Inc.", price: 220, prevPrice: 220 },
-    { symbol: "AMZN", name: "Amazon.com Inc.", price: 150, prevPrice: 150 },
-    { symbol: "MSFT", name: "Microsoft Corp.", price: 310, prevPrice: 310 }
+    { symbol: "RELIANCE", name: "Reliance Industries", price: 1280, prevPrice: 1280, dayOpen: 1280, history: [1280] },
+    { symbol: "TCS", name: "Tata Consultancy Services", price: 3920, prevPrice: 3920, dayOpen: 3920, history: [3920] },
+    { symbol: "INFY", name: "Infosys", price: 1840, prevPrice: 1840, dayOpen: 1840, history: [1840] },
+    { symbol: "HDFCBANK", name: "HDFC Bank", price: 1680, prevPrice: 1680, dayOpen: 1680, history: [1680] },
+    { symbol: "ICICIBANK", name: "ICICI Bank", price: 1240, prevPrice: 1240, dayOpen: 1240, history: [1240] },
+    { symbol: "SBIN", name: "State Bank of India", price: 790, prevPrice: 790, dayOpen: 790, history: [790] },
+    { symbol: "BHARTIARTL", name: "Bharti Airtel", price: 1640, prevPrice: 1640, dayOpen: 1640, history: [1640] },
+    { symbol: "LT", name: "Larsen & Toubro", price: 3540, prevPrice: 3540, dayOpen: 3540, history: [3540] },
+    { symbol: "ITC", name: "ITC Ltd.", price: 430, prevPrice: 430, dayOpen: 430, history: [430] },
+    { symbol: "TATAMOTORS", name: "Tata Motors", price: 720, prevPrice: 720, dayOpen: 720, history: [720] }
 ];
 
 let cash = INITIAL_CASH;
@@ -23,6 +28,7 @@ let mode = "balanced"; // conservative | balanced | aggressive
 let plView = "amount"; // amount | percent
 let tradesTodayCount = 0;
 let winsCount = 0;
+let previousMarketOpen = isMarketOpenAt(new Date());
 
 // ----- Helpers -----
 function formatMoney(v) {
@@ -42,19 +48,78 @@ function updateMarketStatus() {
     if (!chip) return;
     const open = isMarketOpen();
     chip.textContent = open ? "OPEN" : "CLOSED";
-    chip.style.background = open
-        ? "rgba(34, 197, 94, 0.18)"
-        : "rgba(248, 113, 113, 0.2)";
-    chip.style.color = open ? "#22c55e" : "#fb7185";
+    chip.style.background = open ? "#eaf7f1" : "#fff0f1";
+    chip.style.color = open ? "#159b68" : "#d84b5b";
+    if (previousMarketOpen && !open) squareOffIntradayPositions();
+    previousMarketOpen = open;
+}
+
+function squareOffIntradayPositions() {
+    let changed = false;
+    Object.entries(portfolio).forEach(([symbol, position]) => {
+        if (position.product !== "intraday" || position.qty <= 0) return;
+        const stock = stocks.find(item => item.symbol === symbol);
+        if (!stock) return;
+        const qty = position.qty;
+        const gross = stock.price * qty;
+        const debt = position.debt || 0;
+        cash += gross - COMMISSION_PER_TRADE - debt;
+        history.push({time:new Date().toLocaleTimeString(),symbol,side:"sell",kind:"market",product:"intraday",qty,price:stock.price,fees:COMMISSION_PER_TRADE,pl:gross - (position.avgPrice * qty) - COMMISSION_PER_TRADE});
+        tradesTodayCount += 1;
+        delete portfolio[symbol];
+        changed = true;
+    });
+    if (changed) { renderPortfolio(); renderHistory(); renderSessionStats(); }
 }
 
 function updateStockPrices() {
     stocks.forEach(stock => {
         stock.prevPrice = stock.price;
-        const changePct = (Math.random() * 2 - 1) * 0.02; // -2% to +2%
-        const newPrice = stock.price * (1 + changePct);
-        stock.price = Math.max(1, newPrice);
+        const changePct = (Math.random() * 2 - 1) * 0.0025;
+        stock.price = Math.max(1, stock.price * (1 + changePct));
+        stock.history.push(stock.price);
+        if (stock.history.length > 48) stock.history.shift();
     });
+    renderMarketMovers();
+    renderPriceChart();
+}
+
+function renderMarketMovers() {
+    const ranked = stocks.map(stock => ({...stock,changePct:((stock.price-stock.dayOpen)/stock.dayOpen)*100})).sort((a,b)=>b.changePct-a.changePct);
+    const render = (id, rows, direction) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.innerHTML = rows.map(stock => {
+            const sign = stock.changePct > 0 ? "+" : "";
+            return `<button class="mover-row" type="button" data-symbol="${stock.symbol}">
+                <span><span class="mover-symbol">${stock.symbol}</span><span class="mover-name">${stock.name}</span></span>
+                <span class="mover-change ${direction}">${sign}${stock.changePct.toFixed(2)}%</span>
+            </button>`;
+        }).join("");
+        el.querySelectorAll("[data-symbol]").forEach(button => button.addEventListener("click", () => selectSymbol(button.dataset.symbol)));
+    };
+    render("topGainers",ranked.slice(0,3),"up");
+    render("topLosers",ranked.slice(-3).reverse(),"down");
+}
+
+function renderPriceChart() {
+    const canvas = document.getElementById("priceChart");
+    if (!canvas) return;
+    const stock = stocks.find(item => item.symbol === selectedSymbol) || stocks[0];
+    const title = document.getElementById("chartTitle");
+    if (title) title.textContent = `${stock.symbol} · ${formatMoney(stock.price)}`;
+    const width = Math.max(260,Math.floor(canvas.getBoundingClientRect().width));
+    const height = 112, ratio = window.devicePixelRatio || 1;
+    canvas.width = width*ratio; canvas.height = height*ratio;
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(ratio,0,0,ratio,0,0); ctx.clearRect(0,0,width,height);
+    const values = stock.history.length > 1 ? stock.history : [stock.price*.999,stock.price];
+    const min = Math.min(...values), max = Math.max(...values), spread = Math.max(max-min,stock.price*.001);
+    ctx.strokeStyle="#edf0f2";ctx.lineWidth=1;
+    for(let n=0;n<4;n++){const y=9+(height-18)*n/3;ctx.beginPath();ctx.moveTo(4,y);ctx.lineTo(width-4,y);ctx.stroke()}
+    ctx.beginPath();
+    values.forEach((value,index)=>{const x=4+(width-8)*index/Math.max(1,values.length-1);const y=9+(max-value)/spread*(height-18);if(index===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});
+    ctx.strokeStyle=values[values.length-1]>=values[0]?"#159b68":"#d84b5b";ctx.lineWidth=2;ctx.stroke();
 }
 
 // ----- UI: watchlist -----
@@ -156,6 +221,10 @@ function renderPortfolio() {
 
     renderEducationTip(portfolioValue);
     renderCurrentPositionBox();
+    const marginDebt = Object.values(portfolio).reduce((sum, position) => sum + (position.debt || 0), 0);
+    const debtEl = document.getElementById("marginDebtDisplay");
+    if (debtEl) debtEl.textContent = formatMoney(marginDebt);
+    totalValueDisplay.textContent = formatMoney(cash + portfolioValue - marginDebt);
 }
 
 // ----- UI: history & stats -----
@@ -172,7 +241,7 @@ function renderHistory() {
                 <td>${trade.time}</td>
                 <td>${trade.symbol}</td>
                 <td>${trade.side.toUpperCase()}</td>
-                <td>${trade.kind}</td>
+                <td>${trade.kind} · ${(trade.product || "delivery").toUpperCase()}</td>
                 <td>${trade.qty}</td>
                 <td class="price">${formatMoney(trade.price)}</td>
                 <td class="price">${formatMoney(trade.fees)}</td>
@@ -197,7 +266,7 @@ function renderEducationTip(portfolioValue) {
     const el = document.getElementById("educationTip");
     if (!el) return;
 
-    const total = portfolioValue + cash;
+    const total = portfolioValue + cash - Object.values(portfolio).reduce((sum, position) => sum + (position.debt || 0), 0);
     if (total <= 0) {
         el.textContent = "";
         return;
@@ -265,6 +334,7 @@ function renderCurrentPositionBox() {
     box.innerHTML = `
         <div><strong>${selectedSymbol}</strong> – Qty: ${pos.qty}</div>
         <div>Avg: ${formatMoney(pos.avgPrice)} | Last: ${formatMoney(lastPrice)}</div>
+        <div>Product: ${(pos.product || "delivery").toUpperCase()} · Margin loan: ${formatMoney(pos.debt || 0)}</div>
         <div>Value: ${formatMoney(value)}</div>
         <div>P/L:
             <span style="color:${pl >= 0 ? "#22c55e" : "#fb7185"}">
@@ -298,8 +368,9 @@ function renderEstimatedCost() {
     }
 
     const gross = price * qty;
-    const total = gross + COMMISSION_PER_TRADE;
-    label.textContent = formatMoney(total);
+    const product = document.getElementById("productType")?.value || "delivery";
+    const marginRate = product === "intraday" ? 0.20 : product === "mtf" ? 0.50 : 1;
+    label.textContent = formatMoney(gross * marginRate + COMMISSION_PER_TRADE) + (marginRate < 1 ? " margin" : "");
 }
 
 // ----- Selection -----
@@ -312,10 +383,11 @@ function selectSymbol(symbol) {
     }
     renderCurrentPositionBox();
     renderEstimatedCost();
+    renderPriceChart();
 }
 
 // ----- Trading -----
-function placeOrder(side, kind, limitPrice, quantity) {
+function placeOrder(side, kind, limitPrice, quantity, productType = "delivery") {
     const msgEl = document.getElementById("tradeMessage");
     msgEl.textContent = "";
     msgEl.className = "message";
@@ -377,24 +449,32 @@ function placeOrder(side, kind, limitPrice, quantity) {
 
     const grossValue = executionPrice * quantity;
     const fees = COMMISSION_PER_TRADE;
-    const totalCost = side === "buy" ? grossValue + fees : grossValue - fees;
+    const marginRate = productType === "intraday" ? 0.20 : productType === "mtf" ? 0.50 : 1;
+    const requiredCash = grossValue * marginRate + fees;
 
     let tradePL = 0;
 
     if (side === "buy") {
-        if (totalCost > cash) {
-            msgEl.textContent = "Not enough cash after including commission.";
+        if (portfolio[selectedSymbol]?.product && portfolio[selectedSymbol].product !== productType) {
+            msgEl.textContent = "Close the existing position before changing its product type.";
+            msgEl.classList.add("error");
+            return;
+        }
+        if (requiredCash > cash) {
+            msgEl.textContent = "Not enough virtual cash for the required margin and fees.";
             msgEl.classList.add("error");
             return;
         }
 
-        cash -= totalCost;
+        cash -= requiredCash;
 
         if (!portfolio[selectedSymbol]) {
-            portfolio[selectedSymbol] = { qty: 0, avgPrice: executionPrice };
+            portfolio[selectedSymbol] = { qty: 0, avgPrice: executionPrice, debt: 0, product: productType };
         }
 
         const pos = portfolio[selectedSymbol];
+        pos.debt = (pos.debt || 0) + grossValue * (1 - marginRate);
+        pos.product = productType;
         const newQty = pos.qty + quantity;
         const existingCost = pos.avgPrice * pos.qty;
         const newCost = existingCost + grossValue;
@@ -412,13 +492,19 @@ function placeOrder(side, kind, limitPrice, quantity) {
         }
 
         const pos = portfolio[selectedSymbol];
+        if (pos.product !== productType) {
+            msgEl.textContent = `This position is ${pos.product.toUpperCase()}. Select the same product type to exit it.`;
+            msgEl.classList.add("error");
+            return;
+        }
         const avg = pos.avgPrice;
         const costForThis = avg * quantity;
-
+        const debtRelease = (pos.debt || 0) * (quantity / pos.qty);
         pos.qty -= quantity;
-        cash += totalCost;
-
+        pos.debt = Math.max(0,(pos.debt || 0)-debtRelease);
+        cash += grossValue - fees - debtRelease;
         tradePL = grossValue - fees - costForThis;
+        if (pos.qty === 0) delete portfolio[selectedSymbol];
 
         msgEl.textContent =
             `Sold ${quantity} ${selectedSymbol} at ${formatMoney(executionPrice)} (after ₹${fees.toFixed(2)} commission).`;
@@ -431,6 +517,7 @@ function placeOrder(side, kind, limitPrice, quantity) {
         symbol: selectedSymbol,
         side,
         kind,
+        product: productType,
         qty: quantity,
         price: executionPrice,
         fees,
@@ -490,12 +577,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // PL toggle
-    const plToggle = document.getElementById("plToggle");
-    plToggle.addEventListener("click", () => {
-        plView = plView === "amount" ? "percent" : "amount";
-        plToggle.textContent = plView === "amount" ? "₹" : "%";
-        renderPortfolio();
-    });
+    // Portfolio P/L is displayed as an amount; margin debt is shown separately.
 
     // search
     const searchInput = document.getElementById("searchInput");
@@ -526,6 +608,62 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.getElementById("tradeQuantity").addEventListener("input", renderEstimatedCost);
     document.getElementById("limitPrice").addEventListener("input", renderEstimatedCost);
+    const productSelect = document.getElementById("productType");
+    const productExplanation = document.getElementById("productExplanation");
+    const explainProduct = () => {
+        const explanations = {
+            delivery: "Delivery: pay the full position value. Shares remain in your virtual portfolio after the session.",
+            intraday: "Intraday: 5× simulated exposure with 20% upfront margin. Open intraday positions are automatically squared off when the simulated market closes.",
+            mtf: "MTF: 2× simulated exposure with 50% upfront margin. Financing interest and real broker-specific haircuts are not modelled."
+        };
+        productExplanation.textContent = explanations[productSelect.value];
+        renderEstimatedCost();
+    };
+    productSelect.addEventListener("change", explainProduct);
+    explainProduct();
+
+    const glossary = {
+        "mtf":"MTF (Margin Trading Facility) lets a trader buy eligible shares by paying part of the value while the broker funds the rest. The funded amount creates a liability and usually attracts interest. This simulator uses a simplified 2× example; real eligibility, rates and haircuts vary by broker.",
+        "intraday":"Intraday means opening and closing a position within the same trading session. This simulator models 5× exposure and automatically closes intraday positions when the simulated market session ends. Leverage magnifies losses as well as gains.",
+        "delivery":"Delivery means buying shares with the full purchase value and holding them beyond the trading session. In this simulator, delivery uses 1× exposure and no margin loan.",
+        "stop loss":"A stop-loss is an exit instruction intended to limit a loss if price moves against a position. A stop price does not guarantee the exact fill price; gaps and slippage can cause a worse execution.",
+        "limit order":"A limit order sets the maximum price you will pay to buy, or the minimum price you will accept to sell. It may never execute if the market does not reach your limit.",
+        "market order":"A market order asks for execution at the best available price. The final fill can differ from the displayed price because of spread, liquidity and slippage.",
+        "leverage":"Leverage gives exposure larger than the cash you put up. It magnifies both profit and loss. A 5× position can lose about 5% of your own capital from a 1% adverse move, before costs.",
+        "margin call":"A margin call happens when account equity falls below the required maintenance level. A broker may ask for more funds or liquidate positions. This prototype does not model real exchange or broker margin rules.",
+        "top gainers":"Top gainers are the instruments with the largest percentage rise from the chosen reference price during a period. Here the list is calculated from each synthetic stock's simulated session open.",
+        "top losers":"Top losers are the instruments with the largest percentage fall from the chosen reference price during a period. These values are generated locally and are not live exchange quotes."
+    };
+    const question = document.getElementById("learnQuestion");
+    const answer = document.getElementById("learnAnswer");
+    const explain = query => {
+        const normalized = query.trim().toLowerCase();
+        if (!normalized) return "Type a term such as MTF, intraday, stop loss, leverage or limit order.";
+        const key = Object.keys(glossary).find(term => normalized.includes(term) || term.includes(normalized));
+        return key ? glossary[key] : "I don't have a reviewed definition for that phrase yet. Try MTF, intraday, delivery, stop loss, limit order, market order, leverage, margin call, top gainers or top losers.";
+    };
+    const answerQuestion = () => { answer.textContent = explain(question.value); };
+    document.getElementById("askLearn").addEventListener("click", answerQuestion);
+    question.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); answerQuestion(); } });
+    document.querySelectorAll("[data-term]").forEach(button => button.addEventListener("click", () => {
+        question.value = button.dataset.term; answerQuestion();
+    }));
+
+    const leverageSlider = document.getElementById("leverageSlider");
+    function updateLeverageVisual() {
+        const capital = Number(document.getElementById("startingCapital").value);
+        const leverage = Number(leverageSlider.value);
+        const exposure = capital * leverage;
+        document.getElementById("capitalVizLabel").textContent = formatMoney(capital);
+        document.getElementById("ownCapitalValue").textContent = formatMoney(capital);
+        document.getElementById("exposureValue").textContent = formatMoney(exposure);
+        document.getElementById("ownCapitalBar").style.width = (100 / leverage) + "%";
+        document.getElementById("exposureBar").style.width = "100%";
+        document.getElementById("leverageRisk").textContent = `${leverage}× exposure means a 1% adverse price move changes the position by about ${formatMoney(exposure * .01)} before fees. Leverage magnifies losses and gains.`;
+    }
+    leverageSlider.addEventListener("input", updateLeverageVisual);
+    document.getElementById("startingCapital").addEventListener("change", updateLeverageVisual);
+    updateLeverageVisual();
 
     // reset
     document.getElementById("resetBtn").addEventListener("click", resetAccount);
@@ -537,13 +675,16 @@ document.addEventListener("DOMContentLoaded", () => {
         const side = document.getElementById("tradeType").value;
         const kind = document.getElementById("orderKind").value;
         const qty = document.getElementById("tradeQuantity").value;
+        const productType = document.getElementById("productType").value;
         const limitPrice =
             kind === "limit" ? document.getElementById("limitPrice").value : null;
-        placeOrder(side, kind, limitPrice, qty);
+        placeOrder(side, kind, limitPrice, qty, productType);
     });
 
     // initial renders
     renderStocksTable();
+    renderMarketMovers();
+    renderPriceChart();
     renderPortfolio();
     renderHistory();
     renderSessionStats();
@@ -552,7 +693,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // price + UI refresh
     setInterval(() => {
-        updateStockPrices();
+        if (isMarketOpen()) updateStockPrices();
         renderStocksTable(document.getElementById("searchInput").value);
         renderPortfolio();
         updateMarketStatus();
