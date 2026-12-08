@@ -221,6 +221,10 @@ function renderPortfolio() {
 
     renderEducationTip(portfolioValue);
     renderCurrentPositionBox();
+    const marginDebt = Object.values(portfolio).reduce((sum, position) => sum + (position.debt || 0), 0);
+    const debtEl = document.getElementById("marginDebtDisplay");
+    if (debtEl) debtEl.textContent = formatMoney(marginDebt);
+    totalValueDisplay.textContent = formatMoney(cash + portfolioValue - marginDebt);
 }
 
 // ----- UI: history & stats -----
@@ -237,7 +241,7 @@ function renderHistory() {
                 <td>${trade.time}</td>
                 <td>${trade.symbol}</td>
                 <td>${trade.side.toUpperCase()}</td>
-                <td>${trade.kind}</td>
+                <td>${trade.kind} · ${(trade.product || "delivery").toUpperCase()}</td>
                 <td>${trade.qty}</td>
                 <td class="price">${formatMoney(trade.price)}</td>
                 <td class="price">${formatMoney(trade.fees)}</td>
@@ -262,7 +266,7 @@ function renderEducationTip(portfolioValue) {
     const el = document.getElementById("educationTip");
     if (!el) return;
 
-    const total = portfolioValue + cash;
+    const total = portfolioValue + cash - Object.values(portfolio).reduce((sum, position) => sum + (position.debt || 0), 0);
     if (total <= 0) {
         el.textContent = "";
         return;
@@ -330,6 +334,7 @@ function renderCurrentPositionBox() {
     box.innerHTML = `
         <div><strong>${selectedSymbol}</strong> – Qty: ${pos.qty}</div>
         <div>Avg: ${formatMoney(pos.avgPrice)} | Last: ${formatMoney(lastPrice)}</div>
+        <div>Product: ${(pos.product || "delivery").toUpperCase()} · Margin loan: ${formatMoney(pos.debt || 0)}</div>
         <div>Value: ${formatMoney(value)}</div>
         <div>P/L:
             <span style="color:${pl >= 0 ? "#22c55e" : "#fb7185"}">
@@ -363,8 +368,9 @@ function renderEstimatedCost() {
     }
 
     const gross = price * qty;
-    const total = gross + COMMISSION_PER_TRADE;
-    label.textContent = formatMoney(total);
+    const product = document.getElementById("productType")?.value || "delivery";
+    const marginRate = product === "intraday" ? 0.20 : product === "mtf" ? 0.50 : 1;
+    label.textContent = formatMoney(gross * marginRate + COMMISSION_PER_TRADE) + (marginRate < 1 ? " margin" : "");
 }
 
 // ----- Selection -----
@@ -377,10 +383,11 @@ function selectSymbol(symbol) {
     }
     renderCurrentPositionBox();
     renderEstimatedCost();
+    renderPriceChart();
 }
 
 // ----- Trading -----
-function placeOrder(side, kind, limitPrice, quantity) {
+function placeOrder(side, kind, limitPrice, quantity, productType = "delivery") {
     const msgEl = document.getElementById("tradeMessage");
     msgEl.textContent = "";
     msgEl.className = "message";
@@ -442,24 +449,32 @@ function placeOrder(side, kind, limitPrice, quantity) {
 
     const grossValue = executionPrice * quantity;
     const fees = COMMISSION_PER_TRADE;
-    const totalCost = side === "buy" ? grossValue + fees : grossValue - fees;
+    const marginRate = productType === "intraday" ? 0.20 : productType === "mtf" ? 0.50 : 1;
+    const requiredCash = grossValue * marginRate + fees;
 
     let tradePL = 0;
 
     if (side === "buy") {
-        if (totalCost > cash) {
-            msgEl.textContent = "Not enough cash after including commission.";
+        if (portfolio[selectedSymbol]?.product && portfolio[selectedSymbol].product !== productType) {
+            msgEl.textContent = "Close the existing position before changing its product type.";
+            msgEl.classList.add("error");
+            return;
+        }
+        if (requiredCash > cash) {
+            msgEl.textContent = "Not enough virtual cash for the required margin and fees.";
             msgEl.classList.add("error");
             return;
         }
 
-        cash -= totalCost;
+        cash -= requiredCash;
 
         if (!portfolio[selectedSymbol]) {
-            portfolio[selectedSymbol] = { qty: 0, avgPrice: executionPrice };
+            portfolio[selectedSymbol] = { qty: 0, avgPrice: executionPrice, debt: 0, product: productType };
         }
 
         const pos = portfolio[selectedSymbol];
+        pos.debt = (pos.debt || 0) + grossValue * (1 - marginRate);
+        pos.product = productType;
         const newQty = pos.qty + quantity;
         const existingCost = pos.avgPrice * pos.qty;
         const newCost = existingCost + grossValue;
@@ -477,13 +492,19 @@ function placeOrder(side, kind, limitPrice, quantity) {
         }
 
         const pos = portfolio[selectedSymbol];
+        if (pos.product !== productType) {
+            msgEl.textContent = `This position is ${pos.product.toUpperCase()}. Select the same product type to exit it.`;
+            msgEl.classList.add("error");
+            return;
+        }
         const avg = pos.avgPrice;
         const costForThis = avg * quantity;
-
+        const debtRelease = (pos.debt || 0) * (quantity / pos.qty);
         pos.qty -= quantity;
-        cash += totalCost;
-
+        pos.debt = Math.max(0,(pos.debt || 0)-debtRelease);
+        cash += grossValue - fees - debtRelease;
         tradePL = grossValue - fees - costForThis;
+        if (pos.qty === 0) delete portfolio[selectedSymbol];
 
         msgEl.textContent =
             `Sold ${quantity} ${selectedSymbol} at ${formatMoney(executionPrice)} (after ₹${fees.toFixed(2)} commission).`;
@@ -496,6 +517,7 @@ function placeOrder(side, kind, limitPrice, quantity) {
         symbol: selectedSymbol,
         side,
         kind,
+        product: productType,
         qty: quantity,
         price: executionPrice,
         fees,
@@ -555,12 +577,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // PL toggle
-    const plToggle = document.getElementById("plToggle");
-    plToggle.addEventListener("click", () => {
-        plView = plView === "amount" ? "percent" : "amount";
-        plToggle.textContent = plView === "amount" ? "₹" : "%";
-        renderPortfolio();
-    });
+    // Portfolio P/L is displayed as an amount; margin debt is shown separately.
 
     // search
     const searchInput = document.getElementById("searchInput");
