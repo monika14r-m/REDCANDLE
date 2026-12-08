@@ -7,11 +7,16 @@ import { isMarketOpenAt } from "./market-hours.mjs";
 
 // ----- Data -----
 const stocks = [
-    { symbol: "AAPL", name: "Apple Inc.", price: 180, prevPrice: 180 },
-    { symbol: "GOOG", name: "Alphabet Inc.", price: 135, prevPrice: 135 },
-    { symbol: "TSLA", name: "Tesla Inc.", price: 220, prevPrice: 220 },
-    { symbol: "AMZN", name: "Amazon.com Inc.", price: 150, prevPrice: 150 },
-    { symbol: "MSFT", name: "Microsoft Corp.", price: 310, prevPrice: 310 }
+    { symbol: "RELIANCE", name: "Reliance Industries", price: 1280, prevPrice: 1280, dayOpen: 1280, history: [1280] },
+    { symbol: "TCS", name: "Tata Consultancy Services", price: 3920, prevPrice: 3920, dayOpen: 3920, history: [3920] },
+    { symbol: "INFY", name: "Infosys", price: 1840, prevPrice: 1840, dayOpen: 1840, history: [1840] },
+    { symbol: "HDFCBANK", name: "HDFC Bank", price: 1680, prevPrice: 1680, dayOpen: 1680, history: [1680] },
+    { symbol: "ICICIBANK", name: "ICICI Bank", price: 1240, prevPrice: 1240, dayOpen: 1240, history: [1240] },
+    { symbol: "SBIN", name: "State Bank of India", price: 790, prevPrice: 790, dayOpen: 790, history: [790] },
+    { symbol: "BHARTIARTL", name: "Bharti Airtel", price: 1640, prevPrice: 1640, dayOpen: 1640, history: [1640] },
+    { symbol: "LT", name: "Larsen & Toubro", price: 3540, prevPrice: 3540, dayOpen: 3540, history: [3540] },
+    { symbol: "ITC", name: "ITC Ltd.", price: 430, prevPrice: 430, dayOpen: 430, history: [430] },
+    { symbol: "TATAMOTORS", name: "Tata Motors", price: 720, prevPrice: 720, dayOpen: 720, history: [720] }
 ];
 
 let cash = INITIAL_CASH;
@@ -23,6 +28,7 @@ let mode = "balanced"; // conservative | balanced | aggressive
 let plView = "amount"; // amount | percent
 let tradesTodayCount = 0;
 let winsCount = 0;
+let previousMarketOpen = isMarketOpenAt(new Date());
 
 // ----- Helpers -----
 function formatMoney(v) {
@@ -42,19 +48,78 @@ function updateMarketStatus() {
     if (!chip) return;
     const open = isMarketOpen();
     chip.textContent = open ? "OPEN" : "CLOSED";
-    chip.style.background = open
-        ? "rgba(34, 197, 94, 0.18)"
-        : "rgba(248, 113, 113, 0.2)";
-    chip.style.color = open ? "#22c55e" : "#fb7185";
+    chip.style.background = open ? "#eaf7f1" : "#fff0f1";
+    chip.style.color = open ? "#159b68" : "#d84b5b";
+    if (previousMarketOpen && !open) squareOffIntradayPositions();
+    previousMarketOpen = open;
+}
+
+function squareOffIntradayPositions() {
+    let changed = false;
+    Object.entries(portfolio).forEach(([symbol, position]) => {
+        if (position.product !== "intraday" || position.qty <= 0) return;
+        const stock = stocks.find(item => item.symbol === symbol);
+        if (!stock) return;
+        const qty = position.qty;
+        const gross = stock.price * qty;
+        const debt = position.debt || 0;
+        cash += gross - COMMISSION_PER_TRADE - debt;
+        history.push({time:new Date().toLocaleTimeString(),symbol,side:"sell",kind:"market",product:"intraday",qty,price:stock.price,fees:COMMISSION_PER_TRADE,pl:gross - (position.avgPrice * qty) - COMMISSION_PER_TRADE});
+        tradesTodayCount += 1;
+        delete portfolio[symbol];
+        changed = true;
+    });
+    if (changed) { renderPortfolio(); renderHistory(); renderSessionStats(); }
 }
 
 function updateStockPrices() {
     stocks.forEach(stock => {
         stock.prevPrice = stock.price;
-        const changePct = (Math.random() * 2 - 1) * 0.02; // -2% to +2%
-        const newPrice = stock.price * (1 + changePct);
-        stock.price = Math.max(1, newPrice);
+        const changePct = (Math.random() * 2 - 1) * 0.0025;
+        stock.price = Math.max(1, stock.price * (1 + changePct));
+        stock.history.push(stock.price);
+        if (stock.history.length > 48) stock.history.shift();
     });
+    renderMarketMovers();
+    renderPriceChart();
+}
+
+function renderMarketMovers() {
+    const ranked = stocks.map(stock => ({...stock,changePct:((stock.price-stock.dayOpen)/stock.dayOpen)*100})).sort((a,b)=>b.changePct-a.changePct);
+    const render = (id, rows, direction) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.innerHTML = rows.map(stock => {
+            const sign = stock.changePct > 0 ? "+" : "";
+            return `<button class="mover-row" type="button" data-symbol="${stock.symbol}">
+                <span><span class="mover-symbol">${stock.symbol}</span><span class="mover-name">${stock.name}</span></span>
+                <span class="mover-change ${direction}">${sign}${stock.changePct.toFixed(2)}%</span>
+            </button>`;
+        }).join("");
+        el.querySelectorAll("[data-symbol]").forEach(button => button.addEventListener("click", () => selectSymbol(button.dataset.symbol)));
+    };
+    render("topGainers",ranked.slice(0,3),"up");
+    render("topLosers",ranked.slice(-3).reverse(),"down");
+}
+
+function renderPriceChart() {
+    const canvas = document.getElementById("priceChart");
+    if (!canvas) return;
+    const stock = stocks.find(item => item.symbol === selectedSymbol) || stocks[0];
+    const title = document.getElementById("chartTitle");
+    if (title) title.textContent = `${stock.symbol} · ${formatMoney(stock.price)}`;
+    const width = Math.max(260,Math.floor(canvas.getBoundingClientRect().width));
+    const height = 112, ratio = window.devicePixelRatio || 1;
+    canvas.width = width*ratio; canvas.height = height*ratio;
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(ratio,0,0,ratio,0,0); ctx.clearRect(0,0,width,height);
+    const values = stock.history.length > 1 ? stock.history : [stock.price*.999,stock.price];
+    const min = Math.min(...values), max = Math.max(...values), spread = Math.max(max-min,stock.price*.001);
+    ctx.strokeStyle="#edf0f2";ctx.lineWidth=1;
+    for(let n=0;n<4;n++){const y=9+(height-18)*n/3;ctx.beginPath();ctx.moveTo(4,y);ctx.lineTo(width-4,y);ctx.stroke()}
+    ctx.beginPath();
+    values.forEach((value,index)=>{const x=4+(width-8)*index/Math.max(1,values.length-1);const y=9+(max-value)/spread*(height-18);if(index===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});
+    ctx.strokeStyle=values[values.length-1]>=values[0]?"#159b68":"#d84b5b";ctx.lineWidth=2;ctx.stroke();
 }
 
 // ----- UI: watchlist -----
