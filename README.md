@@ -1,4 +1,4 @@
-# RedCandle
+# TradeLab
 
 A stock market simulation platform for exploring trading strategies, portfolio management, and market behavior in a risk-free learning environment.
 
@@ -6,7 +6,7 @@ A stock market simulation platform for exploring trading strategies, portfolio m
 
 ## Overview
 
-RedCandle is an educational stock trading simulator designed to help users understand the fundamentals of investing and trading without risking real capital.
+TradeLab is an educational stock trading simulator designed to help users understand the fundamentals of investing and trading without risking real capital.
 
 The platform allows users to execute simulated trades, monitor portfolio performance, analyze results, and experiment with different strategies using virtual funds.
 
@@ -25,7 +25,7 @@ The platform allows users to execute simulated trades, monitor portfolio perform
 ## Project Structure
 
 ```text
-RedCandle---stock-simulator/
+TradeLab---stock-simulator/
 ├── .github/
 │   └── workflows/
 │       └── jekyll-gh-pages.yml
@@ -47,9 +47,9 @@ RedCandle---stock-simulator/
 ### Clone the Repository
 
 ```bash
-git clone https://github.com/monika14r-m/RedCandle---stock-simulator.git
+git clone https://github.com/monika14r-m/TradeLab---stock-simulator.git
 
-cd RedCandle---stock-simulator
+cd TradeLab---stock-simulator
 ```
 
 ### Run Locally
@@ -75,7 +75,7 @@ python -m unittest discover -s tests -v
 
 ## Live Demo
 
-https://monika14r-m.github.io/RedCandle---stock-simulator/
+https://monika14r-m.github.io/TradeLab---stock-simulator/
 
 ---
 
@@ -128,7 +128,7 @@ Make your changes, commit them, and open a pull request.
 
 This project is intended solely for educational and research purposes.
 
-RedCandle does not provide financial advice and should not be used as the basis for real-world investment decisions.
+TradeLab does not provide financial advice and should not be used as the basis for real-world investment decisions.
 
 ---
 
