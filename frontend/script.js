@@ -608,6 +608,62 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.getElementById("tradeQuantity").addEventListener("input", renderEstimatedCost);
     document.getElementById("limitPrice").addEventListener("input", renderEstimatedCost);
+    const productSelect = document.getElementById("productType");
+    const productExplanation = document.getElementById("productExplanation");
+    const explainProduct = () => {
+        const explanations = {
+            delivery: "Delivery: pay the full position value. Shares remain in your virtual portfolio after the session.",
+            intraday: "Intraday: 5× simulated exposure with 20% upfront margin. Open intraday positions are automatically squared off when the simulated market closes.",
+            mtf: "MTF: 2× simulated exposure with 50% upfront margin. Financing interest and real broker-specific haircuts are not modelled."
+        };
+        productExplanation.textContent = explanations[productSelect.value];
+        renderEstimatedCost();
+    };
+    productSelect.addEventListener("change", explainProduct);
+    explainProduct();
+
+    const glossary = {
+        "mtf":"MTF (Margin Trading Facility) lets a trader buy eligible shares by paying part of the value while the broker funds the rest. The funded amount creates a liability and usually attracts interest. This simulator uses a simplified 2× example; real eligibility, rates and haircuts vary by broker.",
+        "intraday":"Intraday means opening and closing a position within the same trading session. This simulator models 5× exposure and automatically closes intraday positions when the simulated market session ends. Leverage magnifies losses as well as gains.",
+        "delivery":"Delivery means buying shares with the full purchase value and holding them beyond the trading session. In this simulator, delivery uses 1× exposure and no margin loan.",
+        "stop loss":"A stop-loss is an exit instruction intended to limit a loss if price moves against a position. A stop price does not guarantee the exact fill price; gaps and slippage can cause a worse execution.",
+        "limit order":"A limit order sets the maximum price you will pay to buy, or the minimum price you will accept to sell. It may never execute if the market does not reach your limit.",
+        "market order":"A market order asks for execution at the best available price. The final fill can differ from the displayed price because of spread, liquidity and slippage.",
+        "leverage":"Leverage gives exposure larger than the cash you put up. It magnifies both profit and loss. A 5× position can lose about 5% of your own capital from a 1% adverse move, before costs.",
+        "margin call":"A margin call happens when account equity falls below the required maintenance level. A broker may ask for more funds or liquidate positions. This prototype does not model real exchange or broker margin rules.",
+        "top gainers":"Top gainers are the instruments with the largest percentage rise from the chosen reference price during a period. Here the list is calculated from each synthetic stock's simulated session open.",
+        "top losers":"Top losers are the instruments with the largest percentage fall from the chosen reference price during a period. These values are generated locally and are not live exchange quotes."
+    };
+    const question = document.getElementById("learnQuestion");
+    const answer = document.getElementById("learnAnswer");
+    const explain = query => {
+        const normalized = query.trim().toLowerCase();
+        if (!normalized) return "Type a term such as MTF, intraday, stop loss, leverage or limit order.";
+        const key = Object.keys(glossary).find(term => normalized.includes(term) || term.includes(normalized));
+        return key ? glossary[key] : "I don't have a reviewed definition for that phrase yet. Try MTF, intraday, delivery, stop loss, limit order, market order, leverage, margin call, top gainers or top losers.";
+    };
+    const answerQuestion = () => { answer.textContent = explain(question.value); };
+    document.getElementById("askLearn").addEventListener("click", answerQuestion);
+    question.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); answerQuestion(); } });
+    document.querySelectorAll("[data-term]").forEach(button => button.addEventListener("click", () => {
+        question.value = button.dataset.term; answerQuestion();
+    }));
+
+    const leverageSlider = document.getElementById("leverageSlider");
+    function updateLeverageVisual() {
+        const capital = Number(document.getElementById("startingCapital").value);
+        const leverage = Number(leverageSlider.value);
+        const exposure = capital * leverage;
+        document.getElementById("capitalVizLabel").textContent = formatMoney(capital);
+        document.getElementById("ownCapitalValue").textContent = formatMoney(capital);
+        document.getElementById("exposureValue").textContent = formatMoney(exposure);
+        document.getElementById("ownCapitalBar").style.width = (100 / leverage) + "%";
+        document.getElementById("exposureBar").style.width = "100%";
+        document.getElementById("leverageRisk").textContent = `${leverage}× exposure means a 1% adverse price move changes the position by about ${formatMoney(exposure * .01)} before fees. Leverage magnifies losses and gains.`;
+    }
+    leverageSlider.addEventListener("input", updateLeverageVisual);
+    document.getElementById("startingCapital").addEventListener("change", updateLeverageVisual);
+    updateLeverageVisual();
 
     // reset
     document.getElementById("resetBtn").addEventListener("click", resetAccount);
@@ -619,13 +675,16 @@ document.addEventListener("DOMContentLoaded", () => {
         const side = document.getElementById("tradeType").value;
         const kind = document.getElementById("orderKind").value;
         const qty = document.getElementById("tradeQuantity").value;
+        const productType = document.getElementById("productType").value;
         const limitPrice =
             kind === "limit" ? document.getElementById("limitPrice").value : null;
-        placeOrder(side, kind, limitPrice, qty);
+        placeOrder(side, kind, limitPrice, qty, productType);
     });
 
     // initial renders
     renderStocksTable();
+    renderMarketMovers();
+    renderPriceChart();
     renderPortfolio();
     renderHistory();
     renderSessionStats();
